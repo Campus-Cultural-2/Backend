@@ -8,25 +8,25 @@ dependencies = [
     "aiosqlite>=0.21.0",
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
-    "cloudinary>=1.46.3",
+    "cloudinary>=1.47.0",
     "fastapi[standard]>=0.143.0",
     "greenlet>=3.5.6",
-    "httpx>=0.28.1",
+    "httpx>=0.29.0",
     "psycopg[binary]>=3.3.9",
     "pwdlib[argon2]>=0.4.2",
-    "pydantic>=2.14.1",
-    "pydantic-settings>=2.16.2",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
     "pyjwt>=2.15.1",
-    "sqlalchemy>=2.1.6",
-    "uvicorn>=0.54.0",
+    "sqlalchemy>=2.1.9",
+    "uvicorn>=0.55.0",
 ]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.0",
+    "httpx>=0.29.0",
     "pytest>=9.2.0",
     "pytest-cov>=6.1.1",
-    "ruff>=0.17.3",
+    "ruff>=0.17.6",
     "taskipy>=1.14.0",
 ]
 
