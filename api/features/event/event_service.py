@@ -23,7 +23,7 @@ class EventService:
     async def create(self, payload: EventCreateIn, user: User) -> Event:
         event_data = payload.model_dump(exclude={"image"})
         _ensure_valid_certificate_info(
-            payload.has_certificate, payload.workload_hours, payload.hours_group
+            payload.has_certificate, payload.workload_minutes, payload.hours_group
         )
         _ensure_valid_period(payload.event_datetime, payload.event_end_datetime)
 
@@ -78,11 +78,11 @@ class EventService:
         )
         if update_data.get("has_certificate") is False:
             # Ao tirar o certificado, a carga horaria e o grupo deixam de valer.
-            update_data.setdefault("workload_hours", None)
+            update_data.setdefault("workload_minutes", None)
             update_data.setdefault("hours_group", None)
         _ensure_valid_certificate_info(
             update_data.get("has_certificate", event.has_certificate),
-            update_data.get("workload_hours", event.workload_hours),
+            update_data.get("workload_minutes", event.workload_minutes),
             update_data.get("hours_group", event.hours_group),
         )
         if "max_participants" in update_data:
@@ -141,7 +141,7 @@ class EventService:
 
 def _ensure_valid_certificate_info(
     has_certificate: bool | None,
-    workload_hours: int | None,
+    workload_minutes: int | None,
     hours_group: HoursGroup | None,
 ) -> None:
     if has_certificate is None:
@@ -149,14 +149,14 @@ def _ensure_valid_certificate_info(
             "has_certificate cannot be null",
             code=ErrorCode.INVALID_CERTIFICATE_INFO,
         )
-    if has_certificate and (workload_hours is None or hours_group is None):
+    if has_certificate and (workload_minutes is None or hours_group is None):
         raise BadRequestError(
-            "Events with certificate must have workload_hours and hours_group",
+            "Events with certificate must have workload_minutes and hours_group",
             code=ErrorCode.INVALID_CERTIFICATE_INFO,
         )
-    if not has_certificate and (workload_hours is not None or hours_group is not None):
+    if not has_certificate and (workload_minutes is not None or hours_group is not None):
         raise BadRequestError(
-            "Events without certificate cannot have workload_hours or hours_group",
+            "Events without certificate cannot have workload_minutes or hours_group",
             code=ErrorCode.INVALID_CERTIFICATE_INFO,
         )
 

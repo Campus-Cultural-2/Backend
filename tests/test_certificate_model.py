@@ -69,7 +69,7 @@ def add_event(session: Session, owner: User, name: str = "Palestra") -> Event:
         event_location="Auditorio",
         description="Evento com certificado",
         has_certificate=True,
-        workload_hours=4,
+        workload_minutes=4,
         hours_group=HoursGroup.GROUP_1,
     )
     session.add(created)
@@ -90,7 +90,7 @@ def issue(session: Session, subscription: EventSubscription, **changes: object) 
         "event_id": subscription.event_id,
         "user_id": subscription.user_id,
         "subscription_id": subscription.id,
-        "workload_hours": subscribed_event.workload_hours,
+        "workload_minutes": subscribed_event.workload_minutes,
         "hours_group": subscribed_event.hours_group,
         **changes,
     }
@@ -112,7 +112,7 @@ def test_certificate_is_issued_with_validation_code_and_date(
     certificate = issue(session, subscription)
 
     assert certificate.id is not None
-    assert certificate.workload_hours == 4
+    assert certificate.workload_minutes == 4
     assert certificate.hours_group == HoursGroup.GROUP_1
     assert len(certificate.validation_code) == 36
     assert certificate.issued_at is not None
@@ -145,7 +145,7 @@ def test_event_certificate_is_issued_to_each_subscribed_student(session: Session
         select(Certificate).where(Certificate.event_id == palestra.id)
     ).all()
     assert {certificate.user_id for certificate in certificates} == {owner.id, other.id}
-    assert {certificate.workload_hours for certificate in certificates} == {4}
+    assert {certificate.workload_minutes for certificate in certificates} == {4}
 
 
 def test_editing_event_does_not_change_issued_certificate(
@@ -154,13 +154,13 @@ def test_editing_event_does_not_change_issued_certificate(
     certificate = issue(session, subscription)
     subscribed_event = session.get(Event, subscription.event_id)
 
-    subscribed_event.workload_hours = 10
+    subscribed_event.workload_minutes = 10
     subscribed_event.hours_group = HoursGroup.GROUP_2
     session.commit()
     session.expire_all()
 
     stored = session.get(Certificate, certificate.id)
-    assert stored.workload_hours == 4
+    assert stored.workload_minutes == 4
     assert stored.hours_group == HoursGroup.GROUP_1
 
 
@@ -204,12 +204,12 @@ def test_validation_code_is_unique(session: Session) -> None:
         issue(session, second_subscription, validation_code=first.validation_code)
 
 
-@pytest.mark.parametrize("workload_hours", [0, -2, None])
-def test_certificate_requires_positive_workload_hours(
-    session: Session, subscription: EventSubscription, workload_hours: int | None
+@pytest.mark.parametrize("workload_minutes", [0, -2, None])
+def test_certificate_requires_positive_workload_minutes(
+    session: Session, subscription: EventSubscription, workload_minutes: int | None
 ) -> None:
     with pytest.raises(IntegrityError):
-        issue(session, subscription, workload_hours=workload_hours)
+        issue(session, subscription, workload_minutes=workload_minutes)
 
 
 def test_certificate_requires_hours_group(
@@ -242,4 +242,41 @@ def test_certificates_migration_matches_model_and_can_be_reverted(
 
     command.downgrade(alembic_config, "a7b8c9d0e1f2")
     assert "certificates" not in inspect(engine).get_table_names()
+    engine.dispose()
+
+
+def test_workload_migration_converts_hours_to_minutes_and_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_path = tmp_path / "workload.db"
+    monkeypatch.setattr(settings, "database_url", f"sqlite:///{db_path}")
+    monkeypatch.setattr(logging.config, "fileConfig", lambda *args, **kwargs: None)
+    alembic_config = Config(str(BACKEND_DIR / "alembic.ini"))
+    alembic_config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    engine = create_engine(f"sqlite:///{db_path}")
+
+    # Banco no formato antigo, com a carga horaria em horas inteiras.
+    command.upgrade(alembic_config, "b8c9d0e1f2a3")
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "INSERT INTO users (id, role, password_hash, email, name, last_name, is_active,"
+            " email_verified) VALUES (1, 'professor', 'x', 'p@example.com', 'P', 'Q', 1, 1)"
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO events (id, name, user_id, created_at, event_datetime,"
+            " event_end_datetime, event_location, description, has_certificate,"
+            " workload_hours, hours_group, attendance_mode) VALUES (1, 'E', 1,"
+            " '2026-01-01', '2026-01-02 10:00:00', '2026-01-02 12:00:00', 'L', 'D', 1, 4,"
+            " 'group_1', 'none')"
+        )
+
+    command.upgrade(alembic_config, "head")
+    with engine.connect() as connection:
+        minutes = connection.exec_driver_sql("SELECT workload_minutes FROM events").scalar()
+    assert minutes == 240
+
+    command.downgrade(alembic_config, "b8c9d0e1f2a3")
+    with engine.connect() as connection:
+        hours = connection.exec_driver_sql("SELECT workload_hours FROM events").scalar()
+    assert hours == 4
     engine.dispose()

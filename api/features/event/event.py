@@ -21,6 +21,9 @@ from sqlalchemy.orm import Mapped, column_property, mapped_column
 from api.features.subscription.subscription import EventSubscription
 from database.config.base import Base
 
+# Limite da carga horaria do certificado: 99h59, o maximo que cabe em HH:MM.
+MAX_WORKLOAD_MINUTES = 99 * 60 + 59
+
 
 class HoursGroup(StrEnum):
     """Grupo das atividades complementares em que as horas do certificado contam."""
@@ -48,8 +51,8 @@ class Event(Base):
     __tablename__ = "events"
     __table_args__ = (
         CheckConstraint(
-            "workload_hours IS NULL OR workload_hours > 0",
-            name="ck_events_workload_hours_positive",
+            "workload_minutes IS NULL OR workload_minutes > 0",
+            name="ck_events_workload_minutes_positive",
         ),
         CheckConstraint(
             "max_participants IS NULL OR max_participants > 0",
@@ -86,8 +89,8 @@ class Event(Base):
     has_certificate: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
-    # Carga horaria do certificado, em horas.
-    workload_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Carga horaria do certificado, em minutos (ex.: 90 = 1h30).
+    workload_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     hours_group: Mapped[HoursGroup | None] = mapped_column(
         Enum(
             HoursGroup,

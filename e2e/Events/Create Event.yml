@@ -21,7 +21,7 @@ http:
         "event_location": "Laboratório de Informática",
         "description": "Evento criado pela suite Bruno",
         "has_certificate": true,
-        "workload_hours": 4,
+        "workload_minutes": 4,
         "hours_group": "group_1",
         "max_participants": 50,
         "image": null
@@ -48,7 +48,7 @@ runtime:
         });
         test("body has certificate info", function() {
           expect(res.body.has_certificate).to.equal(true);
-          expect(res.body.workload_hours).to.equal(4);
+          expect(res.body.workload_minutes).to.equal(4);
           expect(res.body.hours_group).to.equal("group_1");
         });
         test("body has participant limit and no subscribers", function() {
