@@ -22,7 +22,7 @@ from tests.fakes import FakeImageStorage
 from tests.test_event_controller import PNG_BASE64, professor_auth_headers
 from tests.test_event_participant_limit import create_event, register_student, subscribe
 
-CERTIFICATE_FIELDS = {"has_certificate": True, "workload_hours": 4, "hours_group": "group_1"}
+CERTIFICATE_FIELDS = {"has_certificate": True, "workload_minutes": 4, "hours_group": "group_1"}
 
 
 @pytest.fixture
@@ -54,7 +54,7 @@ def issue_certificates(db: Session, event_id: int) -> int:
                 event_id=event_id,
                 user_id=subscription.user_id,
                 subscription_id=subscription.id,
-                workload_hours=4,
+                workload_minutes=4,
                 hours_group=HoursGroup.GROUP_1,
             )
         )

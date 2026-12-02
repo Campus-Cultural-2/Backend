@@ -105,6 +105,37 @@ esse segredo invalida os códigos já distribuídos. Erros específicos:
 `invalid_event_period`, `attendance_mode_mismatch`, `invalid_attendance_code` e
 `attendance_window_closed` (com `details.reason` = `not_started` ou `ended`).
 
+## Certificados dos alunos
+
+Depois que o evento termina, o professor responsável (ou um admin) lança os
+certificados. Um aluno recebe o certificado quando: o evento tem certificado
+(`has_certificate`, com carga horária e grupo), o evento já terminou, o aluno
+estava inscrito e a presença dele está confirmada (em eventos com
+`attendance_mode = none`, todo inscrito conta como presente).
+
+A carga horária e o grupo são copiados do evento no momento do lançamento: se o
+evento for editado depois, os certificados já emitidos não mudam. Cada aluno
+tem no máximo um certificado por evento, e lançar de novo não duplica: só inclui
+quem passou a ser elegível desde o último lançamento.
+
+| Rota | Quem usa | O que faz |
+| --- | --- | --- |
+| `POST /events/{id}/certificates` | dono ou admin | Lança os certificados dos elegíveis. Devolve `issued`, `already_issued` e `not_eligible`. |
+| `GET /events/{id}/certificates` | dono ou admin | Lista os certificados já emitidos do evento. |
+| `GET /events/{id}/certificates/me` | aluno | Certificado do aluno no evento (404 enquanto não lançado). |
+| `GET /certificates/me` | aluno | Todos os certificados do aluno. |
+| `GET /certificates/{id}` | dono do certificado, dono do evento ou admin | Um certificado. |
+| `GET /certificates/{id}/pdf` | dono do certificado, dono do evento ou admin | Baixa o certificado em PDF (A4 paisagem), gerado na hora com `fpdf2`. |
+| `GET /certificates/validate/{code}` | público | Confere a autenticidade pelo `validation_code`, sem expor RA. |
+
+O certificado traz os dados do evento (nome, data, local), do aluno (nome, RA),
+a carga horária, o grupo, quem emitiu e o `validation_code`. O app mostra o
+documento na tela do aluno, que também pode baixá-lo em PDF. O envio por e-mail
+fica para uma próxima etapa.
+
+Erros: `certificate_not_available` (409, `details.reason` = `no_certificate` ou
+`not_ended`) e `certificate_not_found` (404).
+
 ## Deploy
 
 O deploy roda no Render e a configuracao esta versionada em

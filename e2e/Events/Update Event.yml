@@ -36,7 +36,7 @@ runtime:
         test("untouched fields preserved", function() {
           expect(res.body.event_location).to.equal("Laboratório de Informática");
           expect(res.body.has_certificate).to.equal(true);
-          expect(res.body.workload_hours).to.equal(4);
+          expect(res.body.workload_minutes).to.equal(4);
           expect(res.body.max_participants).to.equal(50);
         });
 

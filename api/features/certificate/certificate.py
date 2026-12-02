@@ -35,7 +35,7 @@ class Certificate(Base):
     __table_args__ = (
         # Um aluno recebe no maximo um certificado por evento.
         UniqueConstraint("event_id", "user_id", name="uq_certificates_event_user"),
-        CheckConstraint("workload_hours > 0", name="ck_certificates_workload_hours_positive"),
+        CheckConstraint("workload_minutes > 0", name="ck_certificates_workload_minutes_positive"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
@@ -46,8 +46,8 @@ class Certificate(Base):
     subscription_id: Mapped[int] = mapped_column(
         ForeignKey("event_subscriptions.id"), nullable=False, unique=True
     )
-    # Copia da carga horaria do evento no momento da emissao, em horas.
-    workload_hours: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Copia da carga horaria do evento no momento da emissao, em minutos.
+    workload_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     # Copia do grupo de horas do evento no momento da emissao.
     hours_group: Mapped[HoursGroup] = mapped_column(
         Enum(

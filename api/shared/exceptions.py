@@ -26,6 +26,8 @@ class ErrorCode(StrEnum):
     EVENT_FULL = "event_full"
     EVENT_LIMIT_BELOW_SUBSCRIBERS = "event_limit_below_subscribers"
     INVALID_CERTIFICATE_INFO = "invalid_certificate_info"
+    CERTIFICATE_NOT_FOUND = "certificate_not_found"
+    CERTIFICATE_NOT_AVAILABLE = "certificate_not_available"
     INVALID_EVENT_PERIOD = "invalid_event_period"
     ATTENDANCE_MODE_MISMATCH = "attendance_mode_mismatch"
     INVALID_ATTENDANCE_CODE = "invalid_attendance_code"

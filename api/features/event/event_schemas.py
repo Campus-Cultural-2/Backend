@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from api.features.event.event import AttendanceMode, HoursGroup
+from api.features.event.event import MAX_WORKLOAD_MINUTES, AttendanceMode, HoursGroup
 
 
 class EventBaseSchema(BaseModel):
@@ -16,7 +16,7 @@ class EventBaseSchema(BaseModel):
     description: str
     has_certificate: bool = False
     # Carga horaria e grupo de horas so existem quando o evento tem certificado.
-    workload_hours: int | None = Field(default=None, ge=1)
+    workload_minutes: int | None = Field(default=None, ge=1, le=MAX_WORKLOAD_MINUTES)
     hours_group: HoursGroup | None = None
     # Sem limite quando nulo.
     max_participants: int | None = Field(default=None, ge=1)
@@ -64,7 +64,7 @@ class EventUpdateIn(BaseModel):
     description: str | None = None
     event_location: str | None = None
     has_certificate: bool | None = None
-    workload_hours: int | None = Field(default=None, ge=1)
+    workload_minutes: int | None = Field(default=None, ge=1, le=MAX_WORKLOAD_MINUTES)
     hours_group: HoursGroup | None = None
     # Com max_participants nulo, o evento fica sem limite.
     max_participants: int | None = Field(default=None, ge=1)
