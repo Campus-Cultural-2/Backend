@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.features.certificate.certificate import Certificate
 from api.features.event.event import Event
+from api.features.subscription.subscription import EventSubscription
 
 
 class EventRepository:
@@ -39,6 +41,43 @@ class EventRepository:
         await self.session.refresh(event)
         return event
 
-    async def delete(self, event: Event) -> None:
+    async def delete_with_dependents(self, event: Event) -> None:
+        """Apaga o evento junto com os certificados e as inscricoes dele.
+
+        As chaves estrangeiras nao tem exclusao em cascata, entao o banco
+        recusa apagar um evento que ainda tem inscricoes ou certificados. A
+        ordem segue quem aponta para quem: certificado aponta para inscricao e
+        evento, inscricao aponta para evento.
+
+        Tudo vai num commit so. Se qualquer passo falhar, o rollback desfaz os
+        anteriores e nada fica pela metade.
+        """
+        subscription_ids = select(EventSubscription.id).where(
+            EventSubscription.event_id == event.id
+        )
+        try:
+            # Pelo evento e pela inscricao: um certificado nunca deveria
+            # apontar para uma inscricao de outro evento, mas se apontar, ele
+            # tambem impediria apagar a inscricao.
+            await self.session.execute(
+                delete(Certificate).where(
+                    or_(
+                        Certificate.event_id == event.id,
+                        Certificate.subscription_id.in_(subscription_ids),
+                    )
+                )
+            )
+            await self.session.execute(
+                delete(EventSubscription).where(EventSubscription.event_id == event.id)
+            )
+            await self._delete_event_row(event)
+            await self.session.commit()
+        except Exception:
+            await self.session.rollback()
+            raise
+
+    async def _delete_event_row(self, event: Event) -> None:
         await self.session.delete(event)
-        await self.session.commit()
+        # O flush manda o DELETE agora, ainda dentro da transacao: um erro do
+        # banco aparece aqui e cai no rollback acima.
+        await self.session.flush()

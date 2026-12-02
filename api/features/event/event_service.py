@@ -105,9 +105,19 @@ class EventService:
         return event
 
     async def delete(self, event_id: int, user: User) -> None:
-        event = await self.get_by_id(event_id)
+        # Trava a linha do evento ate o fim da transacao: uma inscricao feita
+        # bem no meio da exclusao espera, em vez de aparecer depois que as
+        # inscricoes ja foram apagadas e impedir a exclusao do evento.
+        event = await self.repository.get_by_id_for_update(event_id)
+        if event is None:
+            raise ResourceNotFoundError(
+                f"Event {event_id} not found",
+                code=ErrorCode.EVENT_NOT_FOUND,
+                details={"event_id": event_id},
+            )
 
-        #  proteção: só dono pode deletar
+        # Protecao: so o dono pode apagar. 404, e nao 403, para nao revelar
+        # que o evento existe.
         if event.user_id != user.id:
             raise ResourceNotFoundError(
                 "Event not found",
@@ -115,7 +125,9 @@ class EventService:
             )
 
         image_public_id = event.image_public_id
-        await self.repository.delete(event)
+        # Certificados e inscricoes vao junto: inscritos de um evento apagado
+        # ficam com a inscricao cancelada.
+        await self.repository.delete_with_dependents(event)
 
         # So depois de excluir o evento: a imagem dele nao e mais usada.
         if image_public_id:

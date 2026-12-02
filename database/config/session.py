@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator
 
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -22,6 +23,8 @@ class DatabaseManager:
             connect_args=async_connect_args(configured_database_url),
             **async_engine_options(configured_database_url),
         )
+        if configured_database_url.startswith("sqlite"):
+            _enable_sqlite_foreign_keys(self.engine)
         self.session_factory = async_sessionmaker(
             bind=self.engine,
             autoflush=False,
@@ -45,3 +48,18 @@ class DatabaseManager:
     async def session(self) -> AsyncGenerator[AsyncSession, None]:
         async with self.session_factory() as session:
             yield session
+
+
+def _enable_sqlite_foreign_keys(engine: AsyncEngine) -> None:
+    """Faz o SQLite conferir chaves estrangeiras, como o Postgres de producao.
+
+    O SQLite vem com essa checagem desligada. Sem ela, apagar um evento que
+    ainda tem inscricoes funcionava na maquina de quem desenvolve e nos testes,
+    e so quebrava em producao, com erro 500.
+    """
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _on_connect(dbapi_connection, _record) -> None:  # noqa: ANN001
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys = ON")
+        cursor.close()
