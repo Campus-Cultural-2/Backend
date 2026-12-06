@@ -18,6 +18,7 @@ class ErrorCode(StrEnum):
     USER_NOT_FOUND = "user_not_found"
     USER_EMAIL_ALREADY_EXISTS = "user_email_already_exists"
     USER_RA_ALREADY_EXISTS = "user_ra_already_exists"
+    USER_HAS_EVENTS = "user_has_events"
     VALIDATION_ERROR = "validation_error"
     INTERNAL_ERROR = "internal_error"
     EVENT_NOT_FOUND = "event_not_found"

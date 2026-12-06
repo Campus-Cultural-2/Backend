@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pwdlib import PasswordHash
 
 from api.features.user.user import User, UserRole
-from api.features.user.user_repository import UserRepository
+from api.features.user.user_repository import UserRepository, user_has_events_error
 from api.features.user.user_schemas import (
     EmailVerificationConfirmIn,
     PasswordResetConfirmIn,
@@ -290,10 +290,28 @@ class UserService:
         return user.profile_picture_url
 
     async def delete(self, user_id: int, current_user: User) -> None:
-        user = await self.get_by_id(user_id)
+        # Trava a linha do usuario ate o fim da transacao: um evento ou uma
+        # inscricao criados bem no meio da exclusao esperam, em vez de
+        # aparecer depois da checagem e quebrar a exclusao.
+        user = await self.repository.get_by_id_for_update(user_id)
+        if user is None:
+            raise ResourceNotFoundError(
+                f"User {user_id} not found",
+                code=ErrorCode.USER_NOT_FOUND,
+                details={"user_id": user_id},
+            )
         _ensure_can_manage(user, current_user)
+
+        # Quem criou eventos nao e apagado: os eventos levariam junto as
+        # inscricoes e os certificados de outros alunos. Apague os eventos
+        # antes, ou desative o usuario (PATCH /users/{id}/status).
+        events_count = await self.repository.count_created_events(user.id)
+        if events_count:
+            raise user_has_events_error(user.id, events_count)
+
         profile_picture_public_id = user.profile_picture_public_id
-        await self.repository.delete(user)
+        # Inscricoes e certificados do proprio usuario vao junto.
+        await self.repository.delete_with_dependents(user)
 
         # So depois de excluir o usuario: a foto dele nao e mais usada.
         if profile_picture_public_id:
